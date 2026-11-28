@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Рыбалка на Дону</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0a0f1f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;}
+  canvas{display:block;position:fixed;inset:0;}
+  #hud{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 8px) 14px 6px;pointer-events:none;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.7);font-size:12px;line-height:1.4;z-index:6;}
+  #stats{font-weight:600;font-size:13px;}
+  #stats b{color:#ffd166;}
+  #stats b.lvl{color:#c4a5ff;}
+  #xpRow{display:flex;align-items:center;gap:6px;margin-top:3px;}
+  #xpBar{flex:0 0 110px;height:6px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden;}
+  #xpFill{height:100%;width:0%;background:linear-gradient(90deg,#a78bfa,#7c3aed);border-radius:3px;transition:width .4s;}
+  #xpText{font-size:10px;opacity:.8;}
+  #line2{opacity:.8;font-size:11px;margin-top:2px;}
+  #methodBar{position:fixed;top:calc(env(safe-area-inset-top) + 62px);left:0;right:0;padding:0 10px;display:flex;gap:4px;z-index:7;}
+  #methodBar button{flex:1;background:rgba(8,16,28,.7);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.1);color:#a8b8c8;font-size:11px;font-weight:600;padding:7px 4px;border-radius:10px;font-family:inherit;cursor:pointer;transition:all .15s;}
+  #methodBar button.active{background:rgba(80,160,220,.35);color:#fff;border-color:rgba(120,200,255,.5);}
+  #locBar{position:fixed;top:calc(env(safe-area-inset-top) + 98px);left:10px;z-index:7;}
+  #locBtn{background:rgba(8,16,28,.8);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.12);color:#fff;font-size:11px;font-weight:600;padding:6px 12px;border-radius:20px;font-family:inherit;cursor:pointer;}
+  #hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 94px);text-align:center;color:#fff;font-size:15px;font-weight:600;text-shadow:0 2px 8px rgba(0,0,0,.9);pointer-events:none;padding:0 20px;z-index:4;transition:opacity .2s;}
+  #hint.bite{color:#ffe14d;font-size:24px;animation:pulse .35s infinite alternate;}
+  #hint.warn{color:#ffb03a;}
+  @keyframes pulse{from{transform:scale(1);}to{transform:scale(1.08);}}
+  #nav{position:fixed;bottom:0;left:0;right:0;padding:4px 2px calc(env(safe-area-inset-bottom) + 4px);display:flex;background:linear-gradient(to top,rgba(5,10,20,.97),rgba(5,10,20,.78));backdrop-filter:blur(8px);z-index:10;}
+  #nav button{flex:1;background:transparent;border:none;color:#a8b8c8;font-size:9px;font-weight:600;padding:5px 0;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-family:inherit;}
+  #nav button .ico{font-size:18px;line-height:1;}
+  #nav button.active{color:#fff;background:rgba(80,160,220,.25);}
+  .panel{position:fixed;top:calc(env(safe-area-inset-top) + 62px);bottom:calc(env(safe-area-inset-bottom) + 62px);left:0;right:0;overflow-y:auto;padding:12px 12px 20px;z-index:5;background:rgba(8,16,28,.95);backdrop-filter:blur(6px);color:#e0e8f0;}
+  .panel.hidden{display:none;}
+  .panel h2{font-size:18px;margin-bottom:3px;font-weight:700;}
+  .panel .sub{font-size:12px;opacity:.7;margin-bottom:12px;}
+  .card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:11px;margin-bottom:7px;}
+  .card.owned{border-color:rgba(120,220,140,.4);background:rgba(80,180,100,.08);}
+  .card.current{border-color:rgba(255,220,100,.55);background:rgba(255,200,80,.1);}
+  .card.locked{opacity:.55;}
+  .card .row{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .card .title{font-weight:600;font-size:13px;margin-bottom:3px;}
+  .card .desc{font-size:10.5px;opacity:.7;line-height:1.4;}
+  .card .price{font-weight:700;color:#ffd166;font-size:11px;white-space:nowrap;}
+  .card .btn{background:#3b82f6;color:white;border:none;padding:7px 12px;border-radius:8px;font-weight:600;font-size:11px;cursor:pointer;font-family:inherit;}
+  .card .btn.buy{background:#10b981;}
+  .sectionTitle{font-size:13px;font-weight:700;color:#8ec0e0;margin:14px 4px 6px;text-transform:uppercase;letter-spacing:.5px;opacity:.85;}
+  .tabs{display:flex;gap:3px;margin-bottom:12px;background:rgba(255,255,255,.05);padding:3px;border-radius:10px;overflow-x:auto;}
+  .tabs button{flex:1;min-width:60px;background:transparent;border:none;color:#90a0b0;padding:7px 0;border-radius:7px;font-size:10.5px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;}
+  .tabs button.active{background:rgba(80,160,220,.32);color:#fff;}
+  .fishRow{display:flex;justify-content:space-between;align-items:center;padding:9px 4px;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px;}
+  .fishRow .name{font-weight:600;}
+  .fishRow .wt{opacity:.75;font-size:11px;margin-left:6px;}
+  .fishRow .price{color:#ffd166;font-weight:700;}
+  .bigBtn{width:100%;padding:13px;border:none;border-radius:12px;background:#10b981;color:white;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;margin-top:12px;}
+  .empty{text-align:center;padding:36px 20px;opacity:.55;font-size:13px;}
+  .recordItem{padding:9px 10px;background:rgba(255,255,255,.03);border-radius:9px;margin-bottom:6px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .recordItem .rn{font-weight:600;}
+  .recordItem .rt{font-size:10px;opacity:.6;margin-top:2px;}
+  .recordItem .rw{color:#ffd166;font-weight:700;white-space:nowrap;}
+  .locItem{padding:11px;background:rgba(255,255,255,.04);border-radius:10px;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .locItem.current{border:1px solid rgba(255,220,100,.5);background:rgba(255,200,80,.1);}
+  .locItem.locked{opacity:.6;}
+  .locItem .ln{font-weight:600;font-size:13px;}
+  .locItem .ld{font-size:11px;opacity:.65;margin-top:2px;}
+  #card{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .25s;z-index:8;}
+  #card.show{opacity:1;pointer-events:auto;}
+  .cardInner{background:rgba(12,28,44,.95);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:20px 30px;text-align:center;color:#fff;box-shadow:0 18px 50px rgba(0,0,0,.55);transform:scale(.85);transition:transform .25s;display:flex;flex-direction:column;align-items:center;}
+  #card.show .cardInner{transform:scale(1);}
+  .fishImg{width:140px;height:80px;object-fit:contain;margin-bottom:10px;filter:drop-shadow(0 4px 6px rgba(0,0,0,0.4));}
+  .fishName{font-size:22px;font-weight:700;margin-bottom:4px;color:#ffe9a8;}
+  .fishWeight{font-size:16px;margin-bottom:3px;color:#bfe3ff;}
+  .fishValue{font-size:13px;color:#7ee08c;font-weight:600;}
+  .newRec{font-size:11px;color:#ffd166;margin-top:6px;font-weight:700;}
+  .tapHint{margin-top:12px;font-size:10px;opacity:.55;}
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);z-index:9;display:none;align-items:center;justify-content:center;padding:20px;}
+  #overlay.show{display:flex;}
+  #overlayInner{background:rgba(12,28,44,.98);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:16px;width:100%;max-width:400px;max-height:80vh;overflow-y:auto;color:#fff;}
+  #overlayInner h3{font-size:15px;margin-bottom:10px;}
+  .achGrid{display:grid;grid-template-columns:1fr;gap:7px;}
+  .achCard{padding:11px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:11px;transition:all .3s;}
+  .achCard.unlocked{background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(124,58,237,.08));border-color:rgba(167,139,250,.5);}
+  .achCard.locked{opacity:.5;}
+  .achIcon{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}
+  .achCard.unlocked .achIcon{background:linear-gradient(135deg,#a78bfa,#7c3aed);box-shadow:0 3px 12px rgba(124,58,237,.5);}
+  .achInfo{flex:1;min-width:0;}
+  .achName{font-weight:700;font-size:13px;color:#fff;margin-bottom:2px;}
+  .achDesc{font-size:11px;opacity:.7;line-height:1.3;}
+  .achCard.unlocked .achName{color:#c4a5ff;}
+  .achProg{margin:10px 0 14px;padding:10px 12px;background:rgba(255,255,255,.04);border-radius:10px;}
+  .achProgTop{display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:6px;}
+  .achProgBar{height:8px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden;}
+  .achProgFill{height:100%;background:linear-gradient(90deg,#4fd47a,#8ef0a4);border-radius:4px;transition:width .4s;}
+  .achCat{font-size:11px;font-weight:700;color:#8ec0e0;margin:14px 4px 6px;text-transform:uppercase;letter-spacing:.5px;opacity:.85;}
+  .toast{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;max-width:380px;margin:0 auto;background:linear-gradient(135deg,rgba(124,58,237,.97),rgba(167,139,250,.95));color:#fff;padding:12px 14px;border-radius:14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 40px rgba(124,58,237,.55),0 0 0 1px rgba(255,255,255,.15) inset;z-index:100;transform:translateY(-140%);transition:transform .4s cubic-bezier(.34,1.56,.64,1);pointer-events:none;}
+  .toast.show{transform:translateY(0);}
+  .toastIcon{font-size:26px;flex-shrink:0;}
+  .toastTitle{font-weight:700;font-size:13px;margin-bottom:1px;}
+  .toastDesc{font-size:11px;opacity:.9;line-height:1.3;}
+  .savelyBox{display:flex;align-items:center;gap:12px;margin-bottom:14px;background:rgba(255,255,255,.05);padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);}
+  .savelyAvatar{width:50px;height:50px;border-radius:50%;background:#2a3a4a;border:2px solid #ffd166;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="stats"></div>
+  <div id="xpRow"><div id="xpBar"><div id="xpFill"></div></div><span id="xpText">XP 0/50</span></div>
+  <div id="line2"></div>
+</div>
+<div id="methodBar">
+  <button data-method="float" class="active">🎣 Поплавок</button>
+  <button data-method="feeder">🪝 Донка</button>
+  <button data-method="spin">🎣 Спиннинг</button>
+</div>
+<div id="locBar"><button id="locBtn">📍 Тихий плёс</button></div>
+<div id="hint">Нажми, чтобы забросить</div>
+<nav id="nav">
+  <button data-screen="fish" class="active"><span class="ico">🎣</span>Рыбалка</button>
+  <button data-screen="net"><span class="ico">🪣</span>Садок</button>
+  <button data-screen="shop"><span class="ico">🏪</span>Магазин</button>
+  <button data-screen="market"><span class="ico">💰</span>Рынок</button>
+  <button data-screen="records"><span class="ico">🏆</span>Рекорды</button>
+  <button data-screen="ach"><span class="ico">🎖</span>Достижения</button>
+</nav>
+<div id="panel-net" class="panel hidden"></div>
+<div id="panel-shop" class="panel hidden"></div>
+<div id="panel-market" class="panel hidden"></div>
+<div id="panel-records" class="panel hidden"></div>
+<div id="panel-ach" class="panel hidden"></div>
+<div id="card"><div class="cardInner">
+  <img id="fishImg" class="fishImg" alt="Рыба" src="">
+  <div class="fishName" id="fishName"></div>
+  <div class="fishWeight" id="fishWeight"></div>
+  <div class="fishValue" id="fishValue"></div>
+  <div class="newRec" id="newRec" style="display:none">🏆 НОВЫЙ РЕКОРД!</div>
+  <div class="tapHint">нажми, чтобы продолжить</div>
+</div></div>
+<div id="overlay"><div id="overlayInner"></div></div>
+
+<script>
+(() => {
+'use strict';
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const elStats = document.getElementById('stats');
+const elXpFill = document.getElementById('xpFill');
+const elXpText = document.getElementById('xpText');
+const elLine2 = document.getElementById('line2');
+const elHint = document.getElementById('hint');
+const elNav = document.getElementById('nav');
+const elCard = document.getElementById('card');
+const elFName = document.getElementById('fishName');
+const elFWeight = document.getElementById('fishWeight');
+const elFValue = document.getElementById('fishValue');
+const elNewRec = document.getElementById('newRec');
+const elFishImg = document.getElementById('fishImg');
+const methodBar = document.getElementById('methodBar');
+const locBtn = document.getElementById('locBtn');
+const overlay = document.getElementById('overlay');
+const overlayInner = document.getElementById('overlayInner');
+const panelNet = document.getElementById('panel-net');
+const panelShop = document.getElementById('panel-shop');
+const panelMarket = document.getElementById('panel-market');
+const panelRecords = document.getElementById('panel-records');
+const panelAch = document.getElementById('panel-ach');
+
+let W=0, H=0, DPR=1, wy=0;
+
+/* ==================== ГРАФИКА РЫБ ==================== */
+const svgPrefix = "data:image/svg+xml;utf8,";
+const svgFish = {
+  'Щука': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q40,5 80,20 L95,15 L95,35 L80,30 Q40,45 10,25 Z" fill="#4a6d3e"/><path d="M30,22 Q50,15 70,22" stroke="#2e4525" stroke-width="2" fill="none"/><path d="M25,28 Q50,35 75,28" stroke="#2e4525" stroke-width="2" fill="none"/><circle cx="20" cy="23" r="2.5" fill="#111"/><path d="M40,15 L45,5 L50,18" fill="#5c8550"/><path d="M50,20 L55,12 L58,22" fill="#5c8550"/></svg>`,
+  'Щука травяная': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M15,25 Q40,10 75,20 L90,15 L90,35 L75,30 Q40,40 15,25 Z" fill="#5c8550"/><path d="M35,22 Q50,16 65,22" stroke="#3b5732" stroke-width="2" fill="none"/><circle cx="25" cy="23" r="2.5" fill="#111"/><path d="M45,18 L50,8 L53,20" fill="#6b9a5e"/></svg>`,
+  'Судак': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q40,8 75,18 L92,15 L92,35 L75,32 Q40,42 10,25 Z" fill="#7a8d84"/><path d="M35,18 Q55,12 70,20" stroke="#4a5c53" stroke-width="2" fill="none"/><path d="M35,32 Q55,38 70,30" stroke="#4a5c53" stroke-width="2" fill="none"/><path d="M40,12 L42,2 L46,10" fill="#8d9e95"/><path d="M50,14 L52,4 L56,12" fill="#8d9e95"/><path d="M60,16 L62,6 L66,14" fill="#8d9e95"/><circle cx="20" cy="23" r="2" fill="#111"/></svg>`,
+  'Берш': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M15,25 Q40,10 70,18 L85,15 L85,35 L70,32 Q40,40 15,25 Z" fill="#889c93"/><path d="M35,18 Q50,14 65,20" stroke="#5c6d64" stroke-width="2" fill="none"/><circle cx="25" cy="23" r="2" fill="#111"/><path d="M45,14 L47,6 L50,12" fill="#9eb0a7"/></svg>`,
+  'Жерех': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q40,10 75,20 L92,18 L92,32 L75,30 Q40,40 10,25 Z" fill="#a9b8c4"/><path d="M30,18 Q50,12 70,18" stroke="#7a8d9e" stroke-width="2" fill="none"/><circle cx="20" cy="22" r="2.5" fill="#111"/><path d="M90,25 L98,20 M90,25 L98,30" stroke="#a9b8c4" stroke-width="2"/></svg>`,
+  'Окунь': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M15,25 Q35,10 70,15 Q85,10 90,25 Q85,40 70,35 Q35,40 15,25 Z" fill="#6b8e23"/><path d="M30,15 Q40,25 30,35 M45,13 Q55,25 45,37 M60,14 Q70,25 60,36" stroke="#2e4525" stroke-width="3" fill="none"/><path d="M30,12 L35,2 L40,12" fill="#ff6b6b"/><path d="M45,10 L50,0 L55,10" fill="#ff6b6b"/><path d="M60,11 L65,2 L70,12" fill="#ff6b6b"/><circle cx="25" cy="22" r="2.5" fill="#111"/></svg>`,
+  'Лещ': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q30,5 60,10 L85,25 L60,40 Q30,45 10,25 Z" fill="#b8c6d1"/><path d="M20,15 Q50,25 80,25 M20,35 Q50,25 80,25" stroke="#8fa1b0" stroke-width="1.5" fill="none"/><circle cx="20" cy="22" r="2.5" fill="#111"/><path d="M20,25 L10,18 L10,32 Z" fill="#a1b2c1"/></svg>`,
+  'Карась': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M15,25 Q35,5 65,10 L85,20 L85,30 L65,40 Q35,45 15,25 Z" fill="#d4a373"/><path d="M20,15 Q50,25 80,25" stroke="#b08050" stroke-width="1.5" fill="none"/><circle cx="25" cy="22" r="2.5" fill="#111"/><path d="M25,25 L15,18 L15,32 Z" fill="#c49262"/></svg>`,
+  'Карп': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q35,5 65,10 L85,20 L85,30 L65,40 Q35,45 10,25 Z" fill="#c28b52"/><path d="M20,15 Q50,25 80,25 M20,35 Q50,25 80,25" stroke="#9e6f3e" stroke-width="1.5" fill="none"/><circle cx="20" cy="22" r="2.5" fill="#111"/><path d="M20,25 L10,18 L10,32 Z" fill="#b07d48"/></svg>`,
+  'Сазан': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q35,5 65,10 L85,20 L85,30 L65,40 Q35,45 10,25 Z" fill="#b8864e"/><path d="M20,15 Q50,25 80,25 M20,35 Q50,25 80,25" stroke="#8e6435" stroke-width="1.5" fill="none"/><circle cx="20" cy="22" r="2.5" fill="#111"/><path d="M20,25 L10,18 L10,32 Z" fill="#a67a45"/></svg>`,
+  'Линь': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M15,25 Q35,10 65,12 L85,22 L85,28 L65,38 Q35,40 15,25 Z" fill="#6b705c"/><circle cx="25" cy="22" r="2.5" fill="#111"/><path d="M25,25 L15,18 L15,32 Z" fill="#5c614f"/></svg>`,
+  'Краснопёрка': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M15,25 Q35,10 65,12 L85,22 L85,28 L65,38 Q35,40 15,25 Z" fill="#c4b8a9"/><path d="M25,12 L30,22 L35,12" fill="#ff6b6b"/><circle cx="25" cy="22" r="2.5" fill="#111"/><path d="M25,25 L15,18 L15,32 Z" fill="#b0a495"/></svg>`,
+  'Сом': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M5,25 Q30,10 70,15 Q90,15 95,25 Q90,35 70,35 Q30,40 5,25 Z" fill="#4a4a4a"/><path d="M15,20 L5,15 M15,30 L5,35 M20,20 L10,10 M20,30 L10,40" stroke="#333" stroke-width="2" fill="none"/><circle cx="15" cy="22" r="2" fill="#111"/><path d="M10,25 L0,20 L0,30 Z" fill="#333"/></svg>`,
+  'Налим': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q30,10 65,15 Q85,15 90,25 Q85,35 65,35 Q30,40 10,25 Z" fill="#5c524a"/><path d="M20,22 L10,18 M20,28 L10,32" stroke="#3e3630" stroke-width="2" fill="none"/><circle cx="20" cy="23" r="2" fill="#111"/><path d="M15,25 L5,20 L5,30 Z" fill="#3e3630"/></svg>`,
+  'Ерш': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M15,25 Q35,10 65,15 L85,25 L65,35 Q35,40 15,25 Z" fill="#6b7a6b"/><path d="M25,12 L28,22 L32,12 M35,10 L38,20 L42,10" fill="#4a5c4a"/><circle cx="25" cy="22" r="2.5" fill="#111"/><path d="M25,25 L15,18 L15,32 Z" fill="#5c6b5c"/></svg>`,
+  'Осётр': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M5,25 Q30,15 60,20 L90,15 L90,35 L60,30 Q30,35 5,25 Z" fill="#7b8b6f"/><path d="M20,18 L25,13 M30,17 L35,12 M40,17 L45,12 M50,18 L55,13" stroke="#5c6b50" stroke-width="2" fill="none"/><circle cx="15" cy="23" r="1.5" fill="#111"/><path d="M95,25 L85,20 M95,25 L85,30" stroke="#7b8b6f" stroke-width="2"/></svg>`,
+  'Стерлядь': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q35,15 60,20 L85,18 L85,32 L60,30 Q35,35 10,25 Z" fill="#8a9a7b"/><path d="M25,18 L30,14 M35,17 L40,13 M45,18 L50,14" stroke="#6b7a5c" stroke-width="1.5" fill="none"/><circle cx="20" cy="23" r="1.5" fill="#111"/></svg>`,
+  'Плотва': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M15,25 Q35,10 65,15 L85,22 L85,28 L65,35 Q35,40 15,25 Z" fill="#a9b8c4"/><circle cx="25" cy="23" r="2.5" fill="#111"/><path d="M25,25 L15,20 L15,30 Z" fill="#8fa1b0"/></svg>`,
+  'Густера': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M15,25 Q35,8 65,12 L85,22 L85,28 L65,38 Q35,42 15,25 Z" fill="#9eb0a7"/><circle cx="25" cy="22" r="2.5" fill="#111"/><path d="M25,25 L15,18 L15,32 Z" fill="#8a9e95"/></svg>`,
+  'Язь': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M15,25 Q35,10 65,12 L85,22 L85,28 L65,38 Q35,40 15,25 Z" fill="#9eb0a7"/><circle cx="25" cy="22" r="2.5" fill="#111"/><path d="M25,25 L15,18 L15,32 Z" fill="#8a9e95"/></svg>`,
+  'Голавль': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q40,10 75,20 L92,18 L92,32 L75,30 Q40,40 10,25 Z" fill="#b0b8c4"/><circle cx="20" cy="22" r="2.5" fill="#111"/><path d="M20,25 L10,20 L10,30 Z" fill="#9ea7b5"/></svg>`,
+  'Чехонь': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q40,18 75,22 L92,20 L92,30 L75,28 Q40,32 10,25 Z" fill="#c4cdd6"/><circle cx="20" cy="24" r="2" fill="#111"/><path d="M20,25 L10,22 L10,28 Z" fill="#b0b9c4"/></svg>`,
+  'Уклейка': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M20,25 Q40,18 70,22 L85,20 L85,30 L70,28 Q40,32 20,25 Z" fill="#a9b8c4"/><circle cx="30" cy="24" r="2" fill="#111"/></svg>`,
+  'Пескарь': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M20,25 Q40,20 70,22 L85,20 L85,30 L70,28 Q40,30 20,25 Z" fill="#b0b8a0"/><circle cx="30" cy="24" r="2" fill="#111"/></svg>`,
+  'Белый амур': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q35,5 65,10 L85,20 L85,30 L65,40 Q35,45 10,25 Z" fill="#a9b0b8"/><circle cx="20" cy="22" r="2.5" fill="#111"/><path d="M20,25 L10,18 L10,32 Z" fill="#959ea7"/></svg>`,
+  'Толстолобик': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M10,25 Q35,5 65,10 L85,20 L85,30 L65,40 Q35,45 10,25 Z" fill="#88949e"/><circle cx="20" cy="22" r="2.5" fill="#111"/><path d="M20,25 L10,18 L10,32 Z" fill="#7a868f"/></svg>`,
+  'default': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M15,25 Q35,10 65,15 L85,22 L85,28 L65,35 Q35,40 15,25 Z" fill="#888"/><circle cx="25" cy="23" r="2.5" fill="#111"/></svg>`
+};
+
+/* ==================== РЫБЫ ==================== */
+const FISH = [
+  {n:'Уклейка',min:0.02,max:0.10,w:22,base:50,m:'f',l:'pk',t:{night:0.4,morning:1.6,day:1.3,evening:1.0}},
+  {n:'Пескарь',min:0.02,max:0.15,w:16,base:60,m:'fd',l:'rsu',t:{night:0.6,morning:1.3,day:1.3,evening:1.2}},
+  {n:'Плотва',min:0.04,max:0.45,w:30,base:80,m:'fd',l:'psukr',t:{night:0.4,morning:1.4,day:1.4,evening:1.2}},
+  {n:'Краснопёрка',min:0.05,max:0.60,w:14,base:100,m:'f',l:'pkkr',t:{night:0.3,morning:1.3,day:1.5,evening:1.1}},
+  {n:'Густера',min:0.06,max:0.40,w:12,base:90,m:'fd',l:'sukr',t:{night:0.5,morning:1.2,day:1.3,evening:1.3}},
+  {n:'Окунь',min:0.06,max:0.60,w:25,base:120,m:'fs',l:'psrk',t:{night:0.5,morning:1.4,day:1.2,evening:1.4}},
+  {n:'Ерш',min:0.03,max:0.25,w:10,base:70,m:'df',l:'ro',t:{night:1.3,morning:1.0,day:0.6,evening:1.1}},
+  {n:'Карась',min:0.10,max:1.20,w:20,base:150,m:'fd',l:'pkr',t:{night:0.3,morning:1.3,day:1.6,evening:1.0}},
+  {n:'Линь',min:0.20,max:2.50,w:7,base:280,m:'fd',l:'pk',t:{night:0.4,morning:1.5,day:1.3,evening:1.0}},
+  {n:'Лещ',min:0.30,max:3.50,w:14,base:180,m:'df',l:'osuk',t:{night:1.3,morning:1.2,day:0.8,evening:1.5}},
+  {n:'Язь',min:0.20,max:2.00,w:10,base:200,m:'fs',l:'rsu',t:{night:0.5,morning:1.5,day:0.9,evening:1.2}},
+  {n:'Голавль',min:0.30,max:2.50,w:9,base:240,m:'fs',l:'rs',t:{night:0.4,morning:1.5,day:1.0,evening:1.3}},
+  {n:'Чехонь',min:0.10,max:0.80,w:6,base:190,m:'fs',l:'su',t:{night:0.3,morning:1.3,day:1.4,evening:1.2}},
+  {n:'Сазан',min:1.00,max:12.0,w:5,base:220,m:'d',l:'osukr',t:{night:0.5,morning:0.9,day:1.4,evening:1.4}},
+  {n:'Карп',min:1.50,max:15.0,w:4,base:240,m:'d',l:'ouk',t:{night:0.4,morning:0.8,day:1.5,evening:1.4}},
+  {n:'Сом',min:2.00,max:40.0,w:2.5,base:400,m:'ds',l:'osk',t:{night:2.0,morning:0.6,day:0.4,evening:1.4}},
+  {n:'Налим',min:0.30,max:5.00,w:3,base:350,m:'d',l:'or',t:{night:2.0,morning:0.6,day:0.3,evening:1.0}},
+  {n:'Стерлядь',min:0.20,max:3.00,w:1.5,base:500,m:'d',l:'os',t:{night:1.5,morning:1.0,day:0.7,evening:1.3}},
+  {n:'Осётр',min:2.00,max:25.0,w:0.8,base:800,m:'d',l:'o',t:{night:1.5,morning:1.0,day:0.8,evening:1.2}},
+  {n:'Белый амур',min:2.00,max:20.0,w:1.5,base:450,m:'d',l:'uk',t:{night:0.4,morning:0.9,day:1.5,evening:1.3}},
+  {n:'Толстолобик',min:3.00,max:25.0,w:1.5,base:420,m:'d',l:'uk',t:{night:0.4,morning:1.0,day:1.5,evening:1.2}},
+  {n:'Щука',min:0.50,max:10.0,w:6,base:280,m:'s',l:'oksu',t:{night:0.7,morning:1.5,day:0.6,evening:1.4}},
+  {n:'Щука травяная',min:0.30,max:4.00,w:10,base:220,m:'s',l:'pk',t:{night:0.6,morning:1.4,day:1.3,evening:1.3}},
+  {n:'Судак',min:0.40,max:6.00,w:4,base:350,m:'s',l:'orsuk',t:{night:1.5,morning:0.8,day:0.4,evening:1.5}},
+  {n:'Берш',min:0.20,max:1.50,w:3,base:300,m:'s',l:'os',t:{night:1.4,morning:0.9,day:0.5,evening:1.5}},
+  {n:'Жерех',min:0.50,max:5.00,w:4,base:300,m:'s',l:'rsu',t:{night:0.3,morning:1.5,day:1.3,evening:0.8}},
+];
+
+/* ==================== ЛОКАЦИИ ==================== */
+const LOCATIONS = [
+  {id:'p',name:'Тихий плёс',desc:'Мелкий залив с кувшинками',minLevel:1,fee:0,tint:[0.88,1.08,0.92],reeds:1,lilies:true,rocks:false,trees:0.7,cliff:false,village:false},
+  {id:'k',name:'Кордон',desc:'Заросли камыша, старицы',minLevel:2,fee:20,tint:[0.82,1.06,0.88],reeds:2,lilies:false,rocks:false,trees:0.9,cliff:false,village:false},
+  {id:'s',name:'Шукшинский утёс',desc:'Меловой обрыв над Доном',minLevel:3,fee:40,tint:[0.95,1.05,1.04],reeds:0.4,lilies:false,rocks:true,trees:0.5,cliff:true,village:false},
+  {id:'r',name:'Каменистый перекат',desc:'Быстрина среди камней',minLevel:5,fee:60,tint:[0.92,0.96,1.15],reeds:0.4,lilies:false,rocks:true,trees:0.5,cliff:false,village:false},
+  {id:'kr',name:'Кременская',desc:'Вид на станицу с другого берега',minLevel:6,fee:90,tint:[1.05,1.02,0.95],reeds:0.8,lilies:false,rocks:false,trees:0.8,cliff:false,village:true},
+  {id:'o',name:'Глубокий омут',desc:'Тёмные ямы под обрывом',minLevel:7,fee:80,tint:[0.75,0.88,1.02],reeds:0.3,lilies:false,rocks:false,trees:0.4,cliff:false,village:false},
+  {id:'u',name:'Устье Дона',desc:'Широкая река у Азовского моря',minLevel:9,fee:100,tint:[1.06,1.02,0.94],reeds:0.5,lilies:false,rocks:false,trees:0.3,cliff:false,village:false},
+];
+
+const RODS = {
+  float:[{name:'Бамбуковая удочка',price:0,speed:36,minLevel:1},{name:'Стеклопластик',price:800,speed:42,minLevel:2},{name:'Матчевое удилище',price:3500,speed:50,minLevel:4},{name:'Профи-поплавок',price:12000,speed:60,minLevel:7}],
+  feeder:[{name:'Стеклянная донка',price:0,speed:32,minLevel:1},{name:'Карбоновая донка',price:1200,speed:38,minLevel:3},{name:'Фидер-про',price:5000,speed:46,minLevel:5},{name:'Хэви-фидер',price:18000,speed:56,minLevel:8}],
+  spin:[{name:'Спиннинг-стекло',price:0,speed:34,minLevel:2},{name:'Спиннинг-карбон',price:1000,speed:40,minLevel:4},{name:'Про-спиннинг',price:4500,speed:48,minLevel:6},{name:'Спиннинг MAX',price:16000,speed:58,minLevel:9}],
+};
+const LINES = [
+  {name:'Леска 0.2 мм',price:0,tension:1.00,minLevel:1},
+  {name:'Флюорокарбон 0.3 мм',price:600,tension:0.88,minLevel:2},
+  {name:'Плетёнка 0.15 мм',price:2500,tension:0.78,minLevel:5},
+  {name:'Плетёнка 0.2 мм (профи)',price:8000,tension:0.65,minLevel:8},
+];
+const BAITS = [
+  {name:'Хлеб',price:0,biteMin:2.2,biteMax:7.2,rareBonus:1.0,minLevel:1},
+  {name:'Червь',price:400,biteMin:1.8,biteMax:5.5,rareBonus:1.3,minLevel:2},
+  {name:'Опарыш',price:1500,biteMin:1.4,biteMax:4.5,rareBonus:1.7,minLevel:4},
+  {name:'Бойли / кукуруза',price:5000,biteMin:1.0,biteMax:3.5,rareBonus:2.2,minLevel:7},
+];
+const LURES = [
+  {name:'Вертушка',price:0,biteMin:1.6,biteMax:5.0,rareBonus:1.0,minLevel:2},
+  {name:'Колебалка',price:400,biteMin:1.4,biteMax:4.2,rareBonus:1.3,minLevel:3},
+  {name:'Воблер',price:1200,biteMin:1.2,biteMax:3.8,rareBonus:1.6,minLevel:5},
+  {name:'Джиг-приманка',price:3000,biteMin:1.0,biteMax:3.2,rareBonus:2.0,minLevel:7},
+  {name:'Поппер',price:6000,biteMin:0.9,biteMax:2.8,rareBonus:2.3,minLevel:9},
+  {name:'Джеркбейт',price:12000,biteMin:0.8,biteMax:2.4,rareBonus:2.8,minLevel:11},
+];
+const NETS = [
+  {name:'Садок',price:0,cap:10,minLevel:1},
+  {name:'Садок+',price:500,cap:15,minLevel:2},
+  {name:'Садок++',price:1800,cap:22,minLevel:5},
+  {name:'Садок MAX',price:5000,cap:32,minLevel:9},
+];
+const METHODS = {float:{name:'Поплавочная',icon:'🎣'},feeder:{name:'Доночная',icon:'🪝'},spin:{name:'Спиннинговая',icon:'🎣'}};
+
+const SKY_KEYS=[{h:0,top:'#0a0f1f',bot:'#121830'},{h:4.5,top:'#0a0f1f',bot:'#121830'},{h:5.5,top:'#2a1a3a',bot:'#c06a4a'},{h:7,top:'#4a6a9a',bot:'#f0a070'},{h:9,top:'#5a9ad0',bot:'#a0d0f0'},{h:13,top:'#4a9ae0',bot:'#b0e0ff'},{h:17,top:'#6090c0',bot:'#f0b070'},{h:19,top:'#8a4a6a',bot:'#ff8a5a'},{h:20.5,top:'#3a1a4a',bot:'#c05a5a'},{h:22,top:'#0a0f1f',bot:'#121830'},{h:24,top:'#0a0f1f',bot:'#121830'}];
+const WATER_KEYS=[{h:0,top:'#0a1a2a',bot:'#050e18'},{h:4.5,top:'#0a1a2a',bot:'#050e18'},{h:5.5,top:'#2a2a4a',bot:'#1a1a2a'},{h:7,top:'#3a5a8a',bot:'#1a2a4a'},{h:9,top:'#4a7ab0',bot:'#1a3a5a'},{h:13,top:'#4a8ac0',bot:'#1a4a6a'},{h:17,top:'#4a7ab0',bot:'#1a3a5a'},{h:19,top:'#6a4a6a',bot:'#2a1a3a'},{h:20.5,top:'#3a2a4a',bot:'#1a0a2a'},{h:22,top:'#0a1a2a',bot:'#050e18'},{h:24,top:'#0a1a2a',bot:'#050e18'}];
+
+/* ==================== СОСТОЯНИЕ ==================== */
+const G = {
+  money:0, day:1, hour:6, level:1, xp:0, method:'float',
+  gear:{floatRod:0, feederRod:0, spinRod:0, line:0, bait:0, lure:0, net:0, location:0},
+  keepnet:[], prices:{}, records:{}, screen:'fish', shopTab:'rod',
+  achievements:{}, speciesCaught:{}, visitedLocs:{p:true},
+  methodCatches:{float:0, feeder:0, spin:0},
+  totalCaught:0, spent:0, recordsBroken:0,
+};
+
+const S = {
+  mode:'idle', t:0, float:{x:0,y:0}, startFloat:{x:0,y:0}, targetFloat:{x:0,y:0},
+  castT:0, waitTime:0, biteTimer:0, fish:null, fishWeight:0,
+  reel:0, tension:0, holding:false, pullTimer:0, pulling:false, resultT:0, message:'',
+  ripples:[], parts:[], stars:[], bankTrees:[], reeds:[], lilies:[], rocks:[], clouds:[],
+  dedSasha: {
+    phrase: '',
+    phraseTimer: 0,
+    phrases: [
+      "Терпение, внучок, главное — терпение.",
+      "Смотри, как поплавок играет!",
+      "Хорошая сегодня погодка на Дону.",
+      "Насаживай червячка получше.",
+      "Эх, красота-то какая! Аж душа поёт.",
+      "Крупняк где-то рядом ходит, чует мое сердце.",
+      "Не торопись с подсечкой, дай ему заглотать.",
+      "Ты смотри, как клюёт! Настоящий клёв пошёл.",
+      "Вот бы сейчас ушицы наварить!",
+      "Спокойно, спокойно, не спугни!"
+    ]
+  }
+};
+
+/* ==================== ДОСТИЖЕНИЯ ==================== */
+const ACHIEVEMENTS = [
+  {id:'first_fish', cat:'Коллекция', icon:'🐟', name:'Малёк', desc:'Поймать первую рыбу', check:()=>G.totalCaught>=1},
+  {id:'collector_5', cat:'Коллекция', icon:'🐠', name:'Пятёрка', desc:'Поймать 5 разных видов', check:()=>Object.keys(G.speciesCaught).length>=5},
+  {id:'collector_15', cat:'Коллекция', icon:'🎣', name:'Опытный', desc:'Поймать 15 разных видов', check:()=>Object.keys(G.speciesCaught).length>=15},
+  {id:'collector_all', cat:'Коллекция', icon:'👑', name:'Коллекционер', desc:'Поймать все 26 видов', check:()=>Object.keys(G.speciesCaught).length>=26},
+  {id:'predator', cat:'Коллекция', icon:'🦈', name:'Хищник', desc:'Поймать щуку, судака или жереха', check:()=>G.speciesCaught['Щука']||G.speciesCaught['Судак']||G.speciesCaught['Жерех']||G.speciesCaught['Щука травяная']||G.speciesCaught['Берш']},
+  {id:'sturgeon', cat:'Коллекция', icon:'🐡', name:'Царская рыба', desc:'Поймать осетра или стерлядь', check:()=>G.speciesCaught['Осётр']||G.speciesCaught['Стерлядь']},
+  {id:'catfish', cat:'Коллекция', icon:'🐋', name:'Усач', desc:'Поймать сома', check:()=>!!G.speciesCaught['Сом']},
+  {id:'trophy_3kg', cat:'Вес', icon:'⚖️', name:'Трофей', desc:'Поймать рыбу от 3 кг', check:()=>Object.values(G.records).some(r=>r.weight>=3)},
+  {id:'trophy_10kg', cat:'Вес', icon:'🏋️', name:'Гигант', desc:'Поймать рыбу от 10 кг', check:()=>Object.values(G.records).some(r=>r.weight>=10)},
+  {id:'record_5', cat:'Вес', icon:'📈', name:'Рекордсмен', desc:'Побить 5 личных рекордов', check:()=>G.recordsBroken>=5},
+  {id:'all_locations', cat:'Исследование', icon:'🗺', name:'Путешественник', desc:'Посетить все 7 локаций', check:()=>Object.keys(G.visitedLocs).length>=7},
+  {id:'shukshin', cat:'Исследование', icon:'🏔', name:'Шукшинский утёс', desc:'Поймать рыбу на Шукшинском утёсе', check:()=>G.achievements._shukshinFish===true},
+  {id:'night_hunter', cat:'Исследование', icon:'🌙', name:'Ночной ловец', desc:'Поймать рыбу ночью', check:()=>G.achievements._nightFish===true},
+  {id:'level_5', cat:'Прогресс', icon:'🎖', name:'Профессионал', desc:'Достичь 5-го уровня', check:()=>G.level>=5},
+  {id:'level_10', cat:'Прогресс', icon:'🎖', name:'Мастер', desc:'Достичь 10-го уровня', check:()=>G.level>=10},
+  {id:'float_master', cat:'Прогресс', icon:'🎣', name:'Мастер поплавка', desc:'50 рыб на поплавок', check:()=>G.methodCatches.float>=50},
+  {id:'feeder_master', cat:'Прогресс', icon:'🪝', name:'Донный житель', desc:'20 рыб на донку', check:()=>G.methodCatches.feeder>=20},
+  {id:'spin_master', cat:'Прогресс', icon:'🎣', name:'Спиннингист', desc:'20 рыб на спиннинг', check:()=>G.methodCatches.spin>=20},
+  {id:'rich_10k', cat:'Экономика', icon:'💰', name:'Богач', desc:'Накопить 10 000 ₽', check:()=>G.money>=10000},
+  {id:'spender_5k', cat:'Экономика', icon:'🛒', name:'Транжира', desc:'Потратить 5 000 ₽ в магазине', check:()=>G.spent>=5000},
+];
+
+/* ==================== УТИЛИТЫ ==================== */
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+function fmtMoney(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' ₽';}
+function fmtWeight(w){return w<1?Math.round(w*1000)+' г':w.toFixed(2).replace('.',',')+' кг';}
+function fmtTime(h){const hh=Math.floor(h),mm=Math.floor((h-hh)*60);return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');}
+function timeOfDay(h){return h>=5&&h<11?'morning':h>=11&&h<17?'day':h>=17&&h<22?'evening':'night';}
+function timeName(h){return {morning:'Утро',day:'День',evening:'Вечер',night:'Ночь'}[timeOfDay(h)];}
+function lerpColor(a,b,t){
+  const ar=parseInt(a.slice(1,3),16),ag=parseInt(a.slice(3,5),16),ab=parseInt(a.slice(5,7),16);
+  const br=parseInt(b.slice(1,3),16),bg=parseInt(b.slice(3,5),16),bb=parseInt(b.slice(5,7),16);
+  return `rgb(${Math.round(ar+(br-ar)*t)},${Math.round(ag+(bg-ag)*t)},${Math.round(ab+(bb-ab)*t)})`;
+}
+function getColors(keys,h){
+  h=((h%24)+24)%24;
+  for(let i=0;i<keys.length-1;i++){
+    const a=keys[i],b=keys[i+1];
+    if(h>=a.h&&h<=b.h){
+      const t=(h-a.h)/(b.h-a.h);
+      return {top:lerpColor(a.top,b.top,t), bot:lerpColor(a.bot,b.bot,t)};
+    }
+  }
+  return {top:keys[0].top, bot:keys[0].bot};
+}
+function applyTint(rgbStr,tint){
+  const m=rgbStr.match(/(\d+),(\d+),(\d+)/);
+  if(!m) return rgbStr;
+  return `rgb(${clamp(Math.round(parseInt(m[1])*tint[0]),0,255)},${clamp(Math.round(parseInt(m[2])*tint[1]),0,255)},${clamp(Math.round(parseInt(m[3])*tint[2]),0,255)})`;
+}
+function roundRect(x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+/* ==================== УРОВЕНЬ ==================== */
+function xpNeeded(lv){return 50+(lv-1)*40;}
+function addXp(amount){
+  G.xp += amount;
+  while(G.xp>=xpNeeded(G.level)){
+    G.xp -= xpNeeded(G.level);
+    G.level++;
+    showMessage(`🎉 Уровень ${G.level}!`);
+    playLevelUpSound();
+  }
+}
+
+/* ==================== ЗВУК (WEB AUDIO API) ==================== */
+let actx = null;
+let ambientStarted = false;
+
+function initAudio() {
+  if (!actx) {
+    try {
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+    } catch(e) {}
+  }
+  if (actx && actx.state === 'suspended') actx.resume();
+  
+  if (actx && !ambientStarted) {
+    startAmbient();
+    ambientStarted = true;
+  }
+}
+
+function playBeep(f=600, d=0.08, t='square', v=0.05) {
+  if (!actx) return;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = t; o.frequency.value = f;
+  g.gain.setValueAtTime(v, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d);
+  o.connect(g); g.connect(actx.destination);
+  o.start(); o.stop(actx.currentTime + d);
+}
+
+function startAmbient() {
+  const bufferSize = actx.sampleRate * 2;
+  const buffer = actx.createBuffer(1, bufferSize, actx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let lastOut = 0.0;
+  for (let i = 0; i < bufferSize; i++) {
+    const white = Math.random() * 2 - 1;
+    data[i] = (lastOut + (0.02 * white)) / 1.02;
+    lastOut = data[i];
+    data[i] *= 3.5;
+  }
+  const noiseNode = actx.createBufferSource();
+  noiseNode.buffer = buffer;
+  noiseNode.loop = true;
+  const filter = actx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 400;
+  const gainNode = actx.createGain();
+  gainNode.gain.value = 0.15;
+  const lfo = actx.createOscillator();
+  lfo.type = 'sine';
+  lfo.frequency.value = 0.1;
+  const lfoGain = actx.createGain();
+  lfoGain.gain.value = 0.05;
+  lfo.connect(lfoGain);
+  lfoGain.connect(gainNode.gain);
+  noiseNode.connect(filter);
+  filter.connect(gainNode);
+  gainNode.connect(actx.destination);
+  noiseNode.start();
+  lfo.start();
+  scheduleBirdChirp();
+}
+
+function scheduleBirdChirp() {
+  if (!actx) return;
+  const delay = 4000 + Math.random() * 10000;
+  setTimeout(() => {
+    if (!actx) return;
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = 'sine';
+    const baseFreq = 2000 + Math.random() * 1500;
+    o.frequency.setValueAtTime(baseFreq, actx.currentTime);
+    o.frequency.linearRampToValueAtTime(baseFreq + 800, actx.currentTime + 0.05);
+    o.frequency.linearRampToValueAtTime(baseFreq, actx.currentTime + 0.1);
+    g.gain.setValueAtTime(0, actx.currentTime);
+    g.gain.linearRampToValueAtTime(0.02, actx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.15);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + 0.15);
+    scheduleBirdChirp();
+  }, delay);
+}
+
+function playCastSound() {
+  if (!actx) return;
+  const o = actx.createOscillator();
+  const g = actx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(800, actx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(200, actx.currentTime + 0.3);
+  g.gain.setValueAtTime(0.03, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.3);
+  o.connect(g); g.connect(actx.destination);
+  o.start(); o.stop(actx.currentTime + 0.3);
+}
+
+function playBiteSound() {
+  if (!actx) return;
+  const bufferSize = actx.sampleRate * 0.2;
+  const buffer = actx.createBuffer(1, bufferSize, actx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+  const noise = actx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = actx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 800;
+  const g = actx.createGain();
+  g.gain.setValueAtTime(0.1, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.2);
+  noise.connect(filter); filter.connect(g); g.connect(actx.destination);
+  noise.start(); noise.stop(actx.currentTime + 0.2);
+  setTimeout(() => playBeep(950, 0.08, 'square', 0.06), 50);
+}
+
+let lastReelClick = 0;
+function playReelClick() {
+  if (!actx) return;
+  const now = actx.currentTime;
+  if (now - lastReelClick < 0.08) return;
+  lastReelClick = now;
+  const o = actx.createOscillator();
+  const g = actx.createGain();
+  o.type = 'square';
+  o.frequency.value = 3000;
+  g.gain.setValueAtTime(0.015, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.02);
+  o.connect(g); g.connect(actx.destination);
+  o.start(); o.stop(actx.currentTime + 0.02);
+}
+
+function playCatchSound() {
+  if (!actx) return;
+  const notes = [523.25, 659.25, 783.99, 1046.50];
+  notes.forEach((freq, i) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    const startTime = actx.currentTime + i * 0.08;
+    g.gain.setValueAtTime(0.05, startTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.2);
+    o.connect(g); g.connect(actx.destination);
+    o.start(startTime); o.stop(startTime + 0.2);
+  });
+}
+
+function playEscapeSound() {
+  if (!actx) return;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(300, actx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(100, actx.currentTime + 0.3);
+  g.gain.setValueAtTime(0.05, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.3);
+  o.connect(g); g.connect(actx.destination);
+  o.start(); o.stop(actx.currentTime + 0.3);
+}
+
+function playLevelUpSound() {
+  if (!actx) return;
+  playBeep(1200, 0.1, 'sine', 0.08);
+  setTimeout(() => playBeep(1500, 0.2, 'sine', 0.08), 100);
+}
+
+/* ==================== TOAST ==================== */
+function showToast(icon, title, desc){
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<div class="toastIcon">${icon}</div><div><div class="toastTitle">${title}</div><div class="toastDesc">${desc}</div></div>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(()=>el.classList.add('show'));
+  setTimeout(()=>{ el.classList.remove('show'); setTimeout(()=>el.remove(),450); }, 3200);
+}
+
+/* ==================== ПРОВЕРКА ДОСТИЖЕНИЙ ==================== */
+function checkAchievements(){
+  let newUnlock = false;
+  for(const a of ACHIEVEMENTS){
+    if(!G.achievements[a.id] && a.check()){
+      G.achievements[a.id] = true;
+      newUnlock = true;
+      setTimeout(()=>{
+        showToast(a.icon, '🏆 '+a.name, a.desc);
+        playBeep(1400,0.12,'sine',0.07);
+        setTimeout(()=>playBeep(1700,0.16,'sine',0.05),130);
+      }, newUnlock ? 300 : 0);
+    }
+  }
+  if(newUnlock){ save(); if(G.screen==='ach') renderAch(); }
+}
+
+/* ==================== СОХРАНЕНИЕ ==================== */
+function save(){
+  try{
+    localStorage.setItem('rybalka-don-v5', JSON.stringify({
+      money:G.money, day:G.day, hour:G.hour, method:G.method,
+      level:G.level, xp:G.xp, gear:G.gear,
+      keepnet:G.keepnet, prices:G.prices, records:G.records,
+      achievements:G.achievements, speciesCaught:G.speciesCaught,
+      visitedLocs:G.visitedLocs, methodCatches:G.methodCatches,
+      totalCaught:G.totalCaught, spent:G.spent, recordsBroken:G.recordsBroken,
+    }));
+  } catch(e){}
+}
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem('rybalka-don-v5')||localStorage.getItem('rybalka-don-v4')||'{}');
+    if(d.money!==undefined){
+      G.money=d.money||0; G.day=d.day||1; G.hour=d.hour||6;
+      G.level=d.level||1; G.xp=d.xp||0;
+      G.method=d.method||'float';
+      G.gear=Object.assign(G.gear, d.gear||{});
+      G.keepnet=d.keepnet||[]; G.prices=d.prices||{}; G.records=d.records||{};
+      G.achievements=d.achievements||{};
+      G.speciesCaught=d.speciesCaught||{};
+      G.visitedLocs=d.visitedLocs||{p:true};
+      G.methodCatches=Object.assign({float:0,feeder:0,spin:0}, d.methodCatches||{});
+      G.totalCaught=d.totalCaught||0;
+      G.spent=d.spent||0;
+      G.recordsBroken=d.recordsBroken||0;
+    }
+  } catch(e){}
+  if(Object.keys(G.prices).length===0) updatePrices();
+}
+
+/* ==================== ЭКОНОМИКА ==================== */
+function updatePrices(){
+  FISH.forEach(f=>{ G.prices[f.n]=Math.round(f.base*(0.8+Math.random()*0.5)); });
+}
+function fishValue(f){
+  const price = G.prices[f.name] || (FISH.find(x=>x.n===f.name)||{base:100}).base;
+  return Math.round(f.weight * price);
+}
+function onNewDay(){
+  updatePrices(); save();
+  if(G.screen==='market') renderMarket();
+  if(G.screen==='records') renderRecords();
+  updateHUD();
+}
+
+/* ==================== ВРЕМЯ ==================== */
+function updateTime(dt){
+  G.hour += dt/20;
+  while(G.hour>=24){ G.hour-=24; G.day++; onNewDay(); }
+}
+
+/* ==================== HUD ==================== */
+function updateHUD(){
+  const cap = NETS[G.gear.net].cap;
+  elStats.innerHTML = `🎖 Ур. <b class="lvl">${G.level}</b> · 💰 <b>${fmtMoney(G.money)}</b> · 🪣 ${G.keepnet.length}/${cap}`;
+  const need = xpNeeded(G.level);
+  elXpFill.style.width = Math.min(100,(G.xp/need)*100)+'%';
+  elXpText.textContent = `XP ${G.xp}/${need}`;
+  const loc = LOCATIONS[G.gear.location];
+  elLine2.textContent = `📍 ${loc.name} · День ${G.day} · ${fmtTime(G.hour)} ${timeName(G.hour)}`;
+  locBtn.textContent = `📍 ${loc.name}`;
+}
+
+/* ==================== СЦЕНА ==================== */
+function initDecor(){
+  S.stars=[];
+  for(let i=0;i<70;i++) S.stars.push({x:Math.random(),y:Math.random()*0.85,r:0.5+Math.random()*1.4,phase:Math.random()*Math.PI*2});
+  S.clouds=[];
+  for(let i=0;i<5;i++) S.clouds.push({x:Math.random(),y:0.1+Math.random()*0.4,s:0.6+Math.random()*0.7,sp:0.005+Math.random()*0.01});
+  S.bankTrees=[];
+  for(let i=0;i<7;i++) S.bankTrees.push({x:0.05+i*0.14+(Math.random()-0.5)*0.03,type:Math.random()<0.6?'willow':'poplar',scale:0.7+Math.random()*0.5});
+}
+function buildLocationDecor(){
+  const loc = LOCATIONS[G.gear.location];
+  S.reeds=[]; S.lilies=[]; S.rocks=[];
+  const rc = Math.floor(20*loc.reeds);
+  for(let i=0;i<rc;i++){
+    const left = i<rc/2;
+    S.reeds.push({x:left?(0.01+Math.random()*0.08):(0.91+Math.random()*0.08),h:40+Math.random()*70,sway:Math.random()*Math.PI*2});
+  }
+  if(loc.lilies) for(let i=0;i<8;i++) S.lilies.push({x:0.15+Math.random()*0.7,y:wy+50+Math.random()*(H-wy-120),r:10+Math.random()*8});
+  if(loc.rocks) for(let i=0;i<12;i++) S.rocks.push({x:Math.random(),y:wy+30+Math.random()*(H-wy-100),r:6+Math.random()*12,h:4+Math.random()*8});
+}
+
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth; H=window.innerHeight;
+  canvas.width=Math.floor(W*DPR); canvas.height=Math.floor(H*DPR);
+  canvas.style.width=W+'px'; canvas.style.height=H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  wy=H*0.42;
+  if(S.mode==='idle'||S.mode==='waiting'||S.mode==='bite'){
+    S.float.x=W*0.5;
+    S.float.y=wy+Math.min(140,(H-wy)*0.45);
+  }
+  buildLocationDecor();
+}
+window.addEventListener('resize',resize);
+window.addEventListener('orientationchange',()=>setTimeout(resize,200));
+
+/* ==================== РЫБАЛКА ==================== */
+function rodTip(){return {x:W*0.22,y:H*0.30};}
+function canFish(){return G.keepnet.length<NETS[G.gear.net].cap;}
+function currentRod(){
+  if(G.method==='float') return RODS.float[G.gear.floatRod];
+  if(G.method==='feeder') return RODS.feeder[G.gear.feederRod];
+  return RODS.spin[G.gear.spinRod];
+}
+function currentLure(){return G.method==='spin'?LURES[G.gear.lure]:BAITS[G.gear.bait];}
+
+function pickFish(){
+  const tod=timeOfDay(G.hour);
+  const loc=LOCATIONS[G.gear.location];
+  const m = G.method==='float'?'f':G.method==='feeder'?'d':'s';
+  const cand=FISH.filter(f=>f.m.includes(m)&&f.l.includes(loc.id));
+  if(cand.length===0) return null;
+  const lure=currentLure();
+  const weights=cand.map(f=>{let w=f.w*f.t[tod]; if(f.w<=8) w*=lure.rareBonus; return w;});
+  const total=weights.reduce((a,b)=>a+b,0);
+  let r=Math.random()*total, chosen=cand[0];
+  for(let i=0;i<cand.length;i++){ r-=weights[i]; if(r<=0){chosen=cand[i];break;} }
+  const w=chosen.min+(chosen.max-chosen.min)*Math.pow(Math.random(),2.2);
+  return {fish:chosen, weight:Math.round(w*100)/100};
+}
+
+function startCast(){
+  if(!canFish()){ showMessage('Садок полон — продай рыбу'); return; }
+  const tip=rodTip();
+  S.mode='casting'; S.castT=0;
+  S.startFloat={x:tip.x,y:tip.y};
+  S.targetFloat={x:W*(0.32+Math.random()*0.42),y:wy+55+Math.random()*Math.min(150,(H-wy)*0.5)};
+  S.float={...S.startFloat};
+  playCastSound();
+}
+function hookFish(){
+  const result=pickFish();
+  if(!result){ missFish(); return; }
+  S.fish=result.fish; S.fishWeight=result.weight;
+  S.mode='reeling'; S.reel=0; S.tension=12;
+  S.pullTimer=0.7+Math.random()*0.8;
+  S.pulling=false;
+  playBiteSound();
+}
+function catchFish(){
+  const f = {name:S.fish.n, weight:S.fishWeight};
+  G.keepnet.push(f);
+  G.totalCaught++;
+  G.methodCatches[G.method]++;
+  G.speciesCaught[S.fish.n] = true;
+  const loc = LOCATIONS[G.gear.location];
+  const isNight = timeOfDay(G.hour)==='night';
+  if(loc.id==='s') G.achievements._shukshinFish = true;
+  if(isNight) G.achievements._nightFish = true;
+
+  const xpGain = Math.round(5 + f.weight*10 + (S.fish.base||100)*0.05);
+  addXp(xpGain);
+
+  let isRecord=false;
+  const prev = G.records[S.fish.n];
+  if(!prev || f.weight>prev.weight){
+    G.records[S.fish.n]={weight:f.weight, location:loc.name, day:G.day, method:METHODS[G.method].name};
+    isRecord = true;
+    G.recordsBroken++;
+  }
+
+  S.mode='caught'; S.resultT=3.5;
+  
+  const svgCode = svgFish[S.fish.n] || svgFish['default'];
+  elFishImg.src = svgPrefix + encodeURIComponent(svgCode);
+  
+  elFName.textContent=f.name;
+  elFWeight.textContent=fmtWeight(f.weight);
+  elFValue.textContent=`+${fmtMoney(fishValue(f))} · +${xpGain} XP`;
+  elNewRec.style.display = isRecord?'block':'none';
+  elCard.classList.add('show');
+  updateHUD(); save();
+  playCatchSound();
+  setTimeout(checkAchievements, 400);
+}
+function escapeFish(){
+  S.mode='escaped'; S.resultT=1.8; S.message='Леска не выдержала!';
+  elCard.classList.remove('show');
+  playEscapeSound();
+}
+function missFish(){
+  S.mode='missed'; S.resultT=1.6; S.message='Сорвалась!';
+  playEscapeSound();
+}
+function toIdle(){
+  S.mode='idle'; S.fish=null; S.reel=0; S.tension=0;
+  elCard.classList.remove('show');
+}
+function showMessage(msg){
+  S.message=msg;
+  elHint.textContent=msg;
+  elHint.classList.add('warn');
+  clearTimeout(showMessage._t);
+  showMessage._t=setTimeout(()=>{elHint.classList.remove('warn');},1800);
+}
+function handleTap(){
+  switch(S.mode){
+    case 'idle': startCast(); break;
+    case 'bite': hookFish(); break;
+    case 'caught': case 'escaped': case 'missed': toIdle(); break;
+  }
+}
+
+/* ==================== ЭКРАНЫ ==================== */
+function switchScreen(s){
+  if(s===G.screen) return;
+  if(G.screen==='fish' && S.mode!=='idle') toIdle();
+  elCard.classList.remove('show');
+  G.screen=s;
+  [...elNav.children].forEach(b=>b.classList.toggle('active', b.dataset.screen===s));
+  panelNet.classList.toggle('hidden', s!=='net');
+  panelShop.classList.toggle('hidden', s!=='shop');
+  panelMarket.classList.toggle('hidden', s!=='market');
+  panelRecords.classList.toggle('hidden', s!=='records');
+  panelAch.classList.toggle('hidden', s!=='ach');
+  if(s==='net') renderNet();
+  if(s==='shop') renderShop();
+  if(s==='market') renderMarket();
+  if(s==='records') renderRecords();
+  if(s==='ach') renderAch();
+}
+
+/* ==================== САДОК ==================== */
+function renderNet(){
+  const cap = NETS[G.gear.net].cap;
+  let html = `<h2>🪣 Садок</h2><div class="sub">${G.keepnet.length} / ${cap} рыб${G.keepnet.length>=cap?' · <span style="color:#ffb03a">ПОЛОН</span>':''}</div>`;
+  if(G.keepnet.length===0){
+    html += `<div class="empty">Садок пуст.<br>Иди на рыбалку!</div>`;
+  } else {
+    G.keepnet.forEach(f=>{
+      html += `<div class="fishRow"><div><span class="name">${f.name}</span><span class="wt">${fmtWeight(f.weight)}</span></div><span class="price">${fmtMoney(fishValue(f))}</span></div>`;
+    });
+    html += `<button class="bigBtn" data-goto-market>Продать на рынке →</button>`;
+  }
+  panelNet.innerHTML = html;
+}
+panelNet.addEventListener('click', e=>{
+  if(e.target.closest('[data-goto-market]')) switchScreen('market');
+});
+
+/* ==================== МАГАЗИН (САВЕЛИЙ) ==================== */
+function renderShop(){
+  const savelySvg = `<svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="45" r="25" fill="#e0b090"/><path d="M30,50 Q50,80 70,50 Q50,65 30,50" fill="#a0a0a0"/><path d="M25,30 Q50,10 75,30 L80,40 L20,40 Z" fill="#4a5a6a"/><circle cx="40" cy="40" r="3" fill="#111"/><circle cx="60" cy="40" r="3" fill="#111"/></svg>`;
+  const tab = G.shopTab;
+  let html = `<div class="savelyBox">
+    <div class="savelyAvatar">${savelySvg}</div>
+    <div>
+      <div style="font-weight:700;color:#ffd166;font-size:14px;">Крёстный Савелий</div>
+      <div style="font-size:11px;opacity:0.8;line-height:1.3;">«Здорово, братишка! Снасти — лучшие на Дону!»</div>
+    </div>
+  </div>`;
+  html += `<h2>🏪 Лавка Савелия</h2><div class="sub">🎖 Ур. ${G.level} · 💰 ${fmtMoney(G.money)}</div>`;
+  html += `<div class="tabs">`;
+  [{k:'rod',n:'🎣 Удилища'},{k:'line',n:'🧵 Лески'},{k:'bait',n:'🪱 Наживки'},{k:'lure',n:'✨ Блёсна'},{k:'net',n:'🪣 Садки'}].forEach(t=>{
+    html += `<button data-tab="${t.k}" class="${tab===t.k?'active':''}">${t.n}</button>`;
+  });
+  html += `</div>`;
+  if(tab==='rod'){
+    ['float','feeder','spin'].forEach(method=>{
+      html += `<div class="sectionTitle">${METHODS[method].icon} ${METHODS[method].name} ловля</div>`;
+      html += renderItemList(RODS[method], method+'Rod', item=>`Скорость вываживания: ${item.speed}`);
+    });
+  } else if(tab==='line'){
+    html += renderItemList(LINES, 'line', item=>`Прочность: ${Math.round((1-item.tension)*100)}%`);
+  } else if(tab==='bait'){
+    html += renderItemList(BAITS, 'bait', item=>`Клёв: ${item.biteMin.toFixed(1)}–${item.biteMax.toFixed(1)}с · бонус ×${item.rareBonus}`);
+  } else if(tab==='lure'){
+    html += renderItemList(LURES, 'lure', item=>`Клёв: ${item.biteMin.toFixed(1)}–${item.biteMax.toFixed(1)}с · бонус ×${item.rareBonus}`);
+  } else if(tab==='net'){
+    html += renderItemList(NETS, 'net', item=>`Вместимость: ${item.cap} рыб`);
+  }
+  panelShop.innerHTML = html;
+}
+function renderItemList(items, gearKey, descFn){
+  const cur = G.gear[gearKey];
+  let html = '';
+  items.forEach((item,i)=>{
+    const owned = i<=cur, current = i===cur;
+    const levelOk = G.level>=item.minLevel;
+    const canBuy = !owned && i===cur+1 && levelOk && G.money>=item.price;
+    let btn = '';
+    if(current) btn = `<span class="price" style="color:#4ade80">✓ Используется</span>`;
+    else if(owned) btn = `<span class="price" style="color:#4ade80">✓ Куплено</span>`;
+    else if(!levelOk) btn = `<span class="price" style="color:#a78bfa">🔒 Ур. ${item.minLevel}</span>`;
+    else if(i===cur+1){
+      btn = canBuy ? `<button class="btn buy" data-buy="${gearKey}:${i}">Купить</button>` : `<span class="price">${fmtMoney(item.price)}</span>`;
+    } else btn = `<span class="price" style="opacity:.4">🔒 ${fmtMoney(item.price)}</span>`;
+    const extra = !levelOk ? ` <span style="color:#a78bfa">(с ур. ${item.minLevel})</span>` : '';
+    html += `<div class="card ${current?'current':owned?'owned':''} ${!levelOk?'locked':''}">
+      <div class="row"><div><div class="title">${item.name}</div><div class="desc">${descFn(item)}${extra}</div></div>${btn}</div>
+    </div>`;
+  });
+  return html;
+}
+panelShop.addEventListener('click', e=>{
+  const tabBtn = e.target.closest('[data-tab]');
+  if(tabBtn){ G.shopTab=tabBtn.dataset.tab; renderShop(); return; }
+  const buyBtn = e.target.closest('[data-buy]');
+  if(buyBtn){
+    const [k,idx] = buyBtn.dataset.buy.split(':');
+    const i = parseInt(idx);
+    let items;
+    if(k==='floatRod') items=RODS.float;
+    else if(k==='feederRod') items=RODS.feeder;
+    else if(k==='spinRod') items=RODS.spin;
+    else if(k==='line') items=LINES;
+    else if(k==='bait') items=BAITS;
+    else if(k==='lure') items=LURES;
+    else if(k==='net') items=NETS;
+    if(!items) return;
+    const item = items[i];
+    if(G.level<item.minLevel) return;
+    if(G.money>=item.price && G.gear[k]===i-1){
+      G.money-=item.price;
+      G.spent+=item.price;
+      G.gear[k]=i;
+      save(); renderShop(); updateHUD();
+      playBeep(720,0.08,'sine',0.05);
+      checkAchievements();
+    }
+  }
+});
+
+/* ==================== РЫНОК ==================== */
+function renderMarket(){
+  const total = G.keepnet.reduce((s,f)=>s+fishValue(f),0);
+  let html = `<h2>💰 Рынок</h2><div class="sub">День ${G.day} · ${fmtTime(G.hour)} · ${timeName(G.hour)}</div>`;
+  html += `<div style="margin:4px 0 14px;padding:12px;background:rgba(255,255,255,.04);border-radius:12px;">
+    <div style="font-size:11px;opacity:.65;margin-bottom:8px;font-weight:600;">Цены сегодня (₽/кг):</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;">`;
+  FISH.forEach(f=>{
+    html += `<div style="display:flex;justify-content:space-between;font-size:11.5px;padding:2px 0;"><span>${f.n}</span><span style="color:#ffd166;font-weight:600;">${G.prices[f.n]||f.base}</span></div>`;
+  });
+  html += `</div></div>`;
+  if(G.keepnet.length===0){
+    html += `<div class="empty">Садок пуст.<br>Сначала поймай рыбу!</div>`;
+  } else {
+    html += `<div style="margin:10px 0 6px;font-size:12px;opacity:.7;font-weight:600;">Твой улов:</div>`;
+    G.keepnet.forEach(f=>{
+      html += `<div class="fishRow"><div><span class="name">${f.name}</span><span class="wt">${fmtWeight(f.weight)}</span></div><span class="price">${fmtMoney(fishValue(f))}</span></div>`;
+    });
+    html += `<button class="bigBtn" data-sell>Продать всё за ${fmtMoney(total)}</button>`;
+  }
+  panelMarket.innerHTML = html;
+}
+panelMarket.addEventListener('click', e=>{
+  if(e.target.closest('[data-sell]')){
+    const total = G.keepnet.reduce((s,f)=>s+fishValue(f),0);
+    G.money+=total; G.keepnet=[];
+    save(); renderMarket(); updateHUD();
+    playBeep(880,0.1,'sine',0.06);
+    setTimeout(()=>playBeep(1200,0.14,'sine',0.05),100);
+    checkAchievements();
+  }
+});
+
+/* ==================== РЕКОРДЫ ==================== */
+function renderRecords(){
+  let html = `<h2>🏆 Книга рекордов</h2><div class="sub">Твои лучшие уловы по весу</div>`;
+  const rec = FISH.filter(f=>G.records[f.n]);
+  if(rec.length===0){
+    html += `<div class="empty">Пока ни одного рекорда.<br>Лови рыбу — рекорды записываются автоматически!</div>`;
+  } else {
+    rec.sort((a,b)=>G.records[b.n].weight - G.records[a.n].weight);
+    rec.forEach(f=>{
+      const r = G.records[f.n];
+      html += `<div class="recordItem"><div><div class="rn">${f.n}</div><div class="rt">📍 ${r.location} · День ${r.day} · ${r.method}</div></div><div class="rw">${fmtWeight(r.weight)}</div></div>`;
+    });
+  }
+  const unrec = FISH.filter(f=>!G.records[f.n]);
+  if(unrec.length>0){
+    html += `<div style="margin-top:16px;font-size:11px;opacity:.55;padding:0 4px;">Ещё не поймано (${unrec.length}): ${unrec.map(f=>f.n).join(', ')}</div>`;
+  }
+  panelRecords.innerHTML = html;
+}
+
+/* ==================== ДОСТИЖЕНИЯ ==================== */
+function renderAch(){
+  const total = ACHIEVEMENTS.length;
+  const unlocked = ACHIEVEMENTS.filter(a=>G.achievements[a.id]).length;
+  const speciesTotal = FISH.length;
+  const speciesGot = Object.keys(G.speciesCaught).length;
+
+  let html = `<h2>🎖 Достижения</h2><div class="sub">${unlocked} из ${total} разблокировано</div>`;
+  html += `<div class="achProg"><div class="achProgTop"><span>Коллекция рыб</span><span>${speciesGot} / ${speciesTotal}</span></div><div class="achProgBar"><div class="achProgFill" style="width:${(speciesGot/speciesTotal)*100}%"></div></div></div>`;
+  html += `<div class="achProg"><div class="achProgTop"><span>Всего достижений</span><span>${unlocked} / ${total}</span></div><div class="achProgBar"><div class="achProgFill" style="width:${(unlocked/total)*100}%"></div></div></div>`;
+
+  const cats = {};
+  ACHIEVEMENTS.forEach(a=>{ if(!cats[a.cat]) cats[a.cat]=[]; cats[a.cat].push(a); });
+  for(const cat in cats){
+    html += `<div class="achCat">${cat}</div><div class="achGrid">`;
+    cats[cat].forEach(a=>{
+      const un = !!G.achievements[a.id];
+      html += `<div class="achCard ${un?'unlocked':'locked'}">
+        <div class="achIcon">${un?a.icon:'🔒'}</div>
+        <div class="achInfo"><div class="achName">${a.name}</div><div class="achDesc">${a.desc}</div></div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  panelAch.innerHTML = html;
+}
+
+/* ==================== ВВОД ==================== */
+function onDown(e){
+  if(e.cancelable) e.preventDefault();
+  initAudio();
+  if(G.screen!=='fish') return;
+  
+  // Проверка нажатия на Деда Сашу
+  const dx = e.clientX - (W * 0.05);
+  const dy = e.clientY - (H - 110);
+  if(dx*dx + dy*dy < 2500) { // Радиус клика ~50px
+    S.dedSasha.phrase = S.dedSasha.phrases[Math.floor(Math.random() * S.dedSasha.phrases.length)];
+    S.dedSasha.phraseTimer = 4;
+    playBeep(600, 0.05, 'sine', 0.04);
+    return; // Не забрасываем удочку
+  }
+
+  if(e.target.closest('#nav')||e.target.closest('.panel')||e.target.closest('#methodBar')||e.target.closest('#locBar')||e.target.closest('#overlay')) return;
+  S.holding=true; handleTap();
+}
+function onUp(e){ if(e.cancelable) e.preventDefault(); S.holding=false; }
+document.addEventListener('pointerdown', onDown, {passive:false});
+document.addEventListener('pointerup', onUp, {passive:false});
+document.addEventListener('pointercancel', onUp, {passive:false});
+document.addEventListener('contextmenu', e=>e.preventDefault());
+
+elNav.addEventListener('click', e=>{
+  const btn = e.target.closest('[data-screen]');
+  if(btn){ initAudio(); switchScreen(btn.dataset.screen); }
+});
+methodBar.addEventListener('click', e=>{
+  const btn = e.target.closest('[data-method]');
+  if(!btn) return;
+  initAudio();
+  if(G.method===btn.dataset.method) return;
+  if(S.mode!=='idle') toIdle();
+  G.method = btn.dataset.method;
+  [...methodBar.children].forEach(b=>b.classList.toggle('active', b.dataset.method===G.method));
+  save();
+});
+locBtn.addEventListener('click', ()=>{ initAudio(); showLocationPicker(); });
+
+function showLocationPicker(){
+  let html = `<h3>📍 Выбрать локацию</h3>`;
+  LOCATIONS.forEach((loc,i)=>{
+    const current = G.gear.location===i;
+    const levelOk = G.level>=loc.minLevel;
+    const canPay = G.money>=loc.fee;
+    let action = '';
+    if(current) action = `<span style="color:#4ade80;font-weight:600;font-size:11px;">✓ Здесь</span>`;
+    else if(!levelOk) action = `<span style="color:#a78bfa;font-weight:600;font-size:11px;">🔒 Ур. ${loc.minLevel}</span>`;
+    else if(loc.fee>0 && !canPay) action = `<span style="color:#f87171;font-weight:600;font-size:11px;">${loc.fee} ₽</span>`;
+    else action = `<button class="btn" data-goto-loc="${i}" style="font-size:11px;">${loc.fee>0?`Перейти (${loc.fee} ₽)`:'Перейти'}</button>`;
+    const feeLabel = (loc.fee>0 && !current) ? ` · <span style="color:#ffd166">${loc.fee} ₽</span>` : '';
+    const lvlLabel = !levelOk ? ` · <span style="color:#a78bfa">с ур. ${loc.minLevel}</span>` : '';
+    html += `<div class="locItem ${current?'current':''} ${!levelOk?'locked':''}">
+      <div><div class="ln">${loc.name}</div><div class="ld">${loc.desc}${feeLabel}${lvlLabel}</div></div>
+      <div style="text-align:right;white-space:nowrap;">${action}</div>
+    </div>`;
+  });
+  html += `<button class="bigBtn" style="background:#475569;margin-top:10px;" data-close>Закрыть</button>`;
+  overlayInner.innerHTML = html;
+  overlay.classList.add('show');
+}
+overlay.addEventListener('click', e=>{
+  const t = e.target;
+  if(t.classList.contains('show') || t.closest('[data-close]')){ overlay.classList.remove('show'); return; }
+  const gotoBtn = t.closest('[data-goto-loc]');
+  if(gotoBtn){
+    const i = parseInt(gotoBtn.dataset.gotoLoc);
+    const loc = LOCATIONS[i];
+    if(G.level<loc.minLevel) return;
+    if(G.money<loc.fee){ showMessage('Недостаточно денег на проезд'); return; }
+    if(G.gear.location!==i){
+      G.money-=loc.fee;
+      G.gear.location=i;
+      G.visitedLocs[loc.id]=true;
+      if(S.mode!=='idle') toIdle();
+      buildLocationDecor();
+      save(); updateHUD();
+      if(loc.fee>0) playBeep(600,0.08,'sine',0.04);
+      setTimeout(checkAchievements, 200);
+    }
+    overlay.classList.remove('show');
+  }
+});
+
+/* ==================== ОБНОВЛЕНИЕ ==================== */
+function updateVisuals(dt){
+  for(let i=S.ripples.length-1;i>=0;i--){ const r=S.ripples[i]; r.r+=dt*26; r.a-=dt*0.9; if(r.a<=0) S.ripples.splice(i,1); }
+  for(let i=S.parts.length-1;i>=0;i--){ const p=S.parts[i]; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=420*dt; p.life-=dt; if(p.life<=0) S.parts.splice(i,1); }
+  for(const c of S.clouds){ c.x+=c.sp*dt; if(c.x>1.1) c.x=-0.1; }
+  if(S.dedSasha.phraseTimer>0) S.dedSasha.phraseTimer-=dt;
+}
+function updateFishing(dt){
+  switch(S.mode){
+    case 'casting': {
+      S.castT+=dt;
+      const p = Math.min(1,S.castT/0.55);
+      const e = 1-Math.pow(1-p,3);
+      S.float.x = lerp(S.startFloat.x, S.targetFloat.x, e);
+      S.float.y = lerp(S.startFloat.y, S.targetFloat.y, e) - Math.sin(p*Math.PI)*90;
+      if(p>=1){
+        S.mode='waiting';
+        const lure = currentLure();
+        S.waitTime = lure.biteMin + Math.random()*(lure.biteMax-lure.biteMin);
+        for(let i=0;i<7;i++) S.parts.push({x:S.float.x,y:S.float.y,vx:(Math.random()-0.5)*70,vy:-40-Math.random()*70,life:0.5+Math.random()*0.3});
+      }
+      break;
+    }
+    case 'waiting': {
+      S.waitTime-=dt;
+      if(S.waitTime<=0){
+        S.mode='bite'; S.biteTimer=1.3;
+        S.ripples.push({x:S.float.x,y:S.float.y,r:6,a:1});
+        playBiteSound();
+        setTimeout(()=>{ if(S.mode==='bite') playBiteSound(); },120);
+      }
+      break;
+    }
+    case 'bite': {
+      S.biteTimer-=dt;
+      if(S.biteTimer<=0) missFish();
+      break;
+    }
+    case 'reeling': {
+      const w=S.fishWeight;
+      const power=0.7+Math.min(1.3,w*0.12);
+      const rod=currentRod();
+      const line=LINES[G.gear.line];
+      const reelSpeed=rod.speed/(1+w*0.06);
+      const tensionMult=line.tension;
+      S.pullTimer-=dt;
+      if(S.pullTimer<=0){
+        if(S.pulling){ S.pulling=false; S.pullTimer=0.75+Math.random()*1.1; }
+        else { S.pulling=true; S.pullTimer=0.35+Math.random()*0.75; }
+      }
+      if(S.holding){
+        S.reel += dt*reelSpeed;
+        S.tension += dt*(20+(S.pulling?45*power:0))*tensionMult;
+        playReelClick();
+      } else {
+        S.tension -= dt*40;
+        if(S.pulling) S.reel -= dt*5;
+      }
+      S.tension=clamp(S.tension,0,100);
+      S.reel=clamp(S.reel,0,100);
+      const tip=rodTip();
+      const k=S.reel/100;
+      S.float.x=lerp(S.targetFloat.x, tip.x+30, k);
+      S.float.y=lerp(S.targetFloat.y, tip.y+70, k);
+      if(S.tension>=100){ escapeFish(); break; }
+      if(S.reel>=100){ catchFish(); break; }
+      break;
+    }
+    case 'caught': case 'escaped': case 'missed': {
+      S.resultT-=dt;
+      if(S.resultT<=0) toIdle();
+      break;
+    }
+  }
+}
+function update(dt){
+  S.t+=dt;
+  updateTime(dt);
+  updateVisuals(dt);
+  if(G.screen==='fish') updateFishing(dt);
+  updateHUD();
+}
+
+/* ==================== ОТРИСОВКА ==================== */
+function drawSky(){
+  const sky = getColors(SKY_KEYS, G.hour);
+  const grad = ctx.createLinearGradient(0,0,0,wy);
+  grad.addColorStop(0, sky.top); grad.addColorStop(1, sky.bot);
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,wy);
+  const night = G.hour<5 || G.hour>21;
+  if(night){
+    ctx.fillStyle='#fff';
+    S.stars.forEach(s=>{
+      const tw = 0.5+0.5*Math.sin(S.t*2+s.phase);
+      ctx.globalAlpha = tw*0.9;
+      ctx.beginPath(); ctx.arc(s.x*W, s.y*wy, s.r, 0, Math.PI*2); ctx.fill();
+    });
+    ctx.globalAlpha=1;
+  } else {
+    ctx.fillStyle='rgba(255,255,255,0.12)';
+    S.clouds.forEach(c=>{
+      const cx=c.x*W, cy=c.y*wy, s=c.s*40;
+      ctx.beginPath(); ctx.ellipse(cx,cy,s,s*0.4,0,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx+s*0.6,cy,s*0.7,s*0.35,0,0,Math.PI*2); ctx.fill();
+    });
+  }
+  if(!night){
+    const t=clamp((G.hour-5)/16,0,1);
+    const sx=W*(0.1+t*0.8);
+    const sy=wy-Math.sin(t*Math.PI)*wy*0.8;
+    const glow = ctx.createRadialGradient(sx,sy,0,sx,sy,Math.min(W,H)*0.32);
+    glow.addColorStop(0,'rgba(255,210,150,0.5)'); glow.addColorStop(0.35,'rgba(255,190,130,0.2)'); glow.addColorStop(1,'rgba(255,190,130,0)');
+    ctx.fillStyle=glow; ctx.fillRect(0,0,W,wy);
+    ctx.fillStyle = G.hour<7||G.hour>19?'#ffb070':'#fff2c8';
+    ctx.beginPath(); ctx.arc(sx,sy,Math.min(W,H)*0.05,0,Math.PI*2); ctx.fill();
+  } else {
+    let hh = G.hour<5?G.hour+24:G.hour;
+    const t=clamp((hh-21)/8,0,1);
+    const mx=W*(0.1+t*0.8);
+    const my=wy-Math.sin(t*Math.PI)*wy*0.75;
+    ctx.fillStyle='#f0f4ff'; ctx.beginPath(); ctx.arc(mx,my,Math.min(W,H)*0.035,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(180,190,210,0.5)';
+    ctx.beginPath(); ctx.arc(mx-3,my-2,Math.min(W,H)*0.008,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx+4,my+3,Math.min(W,H)*0.006,0,Math.PI*2); ctx.fill();
+  }
+}
+function drawCliff(){
+  const cw=W*0.30, ch=H*0.45;
+  ctx.fillStyle='#d4cbb8';
+  ctx.beginPath();
+  ctx.moveTo(-10,wy+30); ctx.lineTo(-10,wy-ch);
+  ctx.lineTo(cw*0.12,wy-ch-8); ctx.lineTo(cw*0.30,wy-ch*0.86);
+  ctx.lineTo(cw*0.52,wy-ch*0.70); ctx.lineTo(cw*0.72,wy-ch*0.52);
+  ctx.lineTo(cw*0.90,wy-ch*0.28); ctx.lineTo(cw,wy-10);
+  ctx.lineTo(cw,wy+30); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='rgba(110,95,70,0.32)';
+  ctx.beginPath();
+  ctx.moveTo(cw*0.52,wy-ch*0.70); ctx.lineTo(cw*0.72,wy-ch*0.52);
+  ctx.lineTo(cw*0.90,wy-ch*0.28); ctx.lineTo(cw,wy-10);
+  ctx.lineTo(cw,wy+30); ctx.lineTo(cw*0.52,wy+30);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#2a4a2a';
+  ctx.beginPath();
+  ctx.moveTo(-10,wy-ch); ctx.lineTo(cw*0.12,wy-ch-8); ctx.lineTo(cw*0.30,wy-ch*0.86);
+  ctx.lineTo(cw*0.52,wy-ch*0.70); ctx.lineTo(cw*0.52,wy-ch*0.70-6);
+  ctx.lineTo(cw*0.30,wy-ch*0.86-6); ctx.lineTo(cw*0.12,wy-ch-14);
+  ctx.lineTo(-10,wy-ch-6); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(150,135,110,0.35)'; ctx.lineWidth=1.2;
+  for(let i=0;i<5;i++){
+    const x0=cw*(0.08+i*0.16), y0=wy-ch*(0.92-i*0.12);
+    ctx.beginPath();
+    ctx.moveTo(x0,y0); ctx.lineTo(x0-cw*0.04,wy-ch*0.4); ctx.lineTo(x0+cw*0.02,wy);
+    ctx.stroke();
+  }
+}
+function drawVillage(){
+  ctx.fillStyle = 'rgba(15,20,35,0.8)';
+  const baseY = wy - 15;
+  for(let i=0; i<5; i++){
+    const hx = W*0.2 + i*W*0.15 + Math.sin(i)*10;
+    const hy = baseY - Math.sin(i*1.5)*5;
+    const w = 25 + Math.sin(i*2)*10;
+    const h = 15 + Math.cos(i)*5;
+    ctx.fillRect(hx, hy - h, w, h);
+    ctx.beginPath();
+    ctx.moveTo(hx-4, hy-h);
+    ctx.lineTo(hx+w/2, hy-h-12);
+    ctx.lineTo(hx+w+4, hy-h);
+    ctx.fill();
+  }
+  const cx = W*0.55;
+  const ch = 35;
+  ctx.fillRect(cx, baseY-ch, 22, ch);
+  ctx.beginPath();
+  ctx.arc(cx+11, baseY-ch, 11, Math.PI, 0);
+  ctx.fill();
+  ctx.fillRect(cx+9.5, baseY-ch-20, 3, 15);
+  ctx.fillRect(cx+4, baseY-ch-15, 14, 3);
+}
+
+function drawDedSasha() {
+  if (G.screen !== 'fish') return;
+  const x = W * 0.05;
+  const y = H - 110;
+  const s = Math.min(W, H) * 0.08; 
+  
+  // Тень
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath(); ctx.ellipse(x, y + 40*s, 30*s, 10*s, 0, 0, Math.PI*2); ctx.fill();
+
+  // Ведро
+  ctx.fillStyle = '#444';
+  ctx.fillRect(x - 15*s, y + 15*s, 30*s, 25*s);
+  ctx.fillStyle = '#222';
+  ctx.fillRect(x - 15*s, y + 15*s, 30*s, 3*s); // ободок
+
+  // Куртка
+  ctx.fillStyle = '#2e4a32';
+  ctx.beginPath();
+  ctx.moveTo(x - 20*s, y + 15*s);
+  ctx.lineTo(x + 20*s, y + 15*s);
+  ctx.lineTo(x + 25*s, y + 40*s);
+  ctx.lineTo(x - 25*s, y + 40*s);
+  ctx.closePath(); ctx.fill();
+
+  // Голова (без бороды!)
+  ctx.fillStyle = '#e0b090';
+  ctx.beginPath(); ctx.arc(x, y - 5*s, 12*s, 0, Math.PI*2); ctx.fill();
+
+  // Кепка
+  ctx.fillStyle = '#2c3e50';
+  ctx.beginPath();
+  ctx.arc(x, y - 10*s, 12*s, Math.PI, 0);
+  ctx.fill();
+  ctx.fillRect(x - 14*s, y - 12*s, 28*s, 3*s); // козырёк
+
+  // Глаза (улыбается)
+  ctx.strokeStyle = '#111';
+  ctx.lineWidth = 1.5*s;
+  ctx.beginPath(); ctx.arc(x - 4*s, y - 4*s, 2*s, Math.PI, 0); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x + 4*s, y - 4*s, 2*s, Math.PI, 0); ctx.stroke();
+
+  // Улыбка (чисто выбрит)
+  ctx.beginPath(); ctx.arc(x, y + 1*s, 3*s, 0, Math.PI); ctx.stroke();
+
+  // Облачко с текстом
+  if (S.dedSasha.phraseTimer > 0) {
+    const text = S.dedSasha.phrase;
+    ctx.font = '600 12px system-ui, sans-serif';
+    const tw = ctx.measureText(text).width;
+    const bw = tw + 20;
+    const bh = 30;
+    const bx = x + 10; // сдвигаем вправо, чтобы не уходило за экран
+    const by = y - 55*s;
+    
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    roundRect(bx - bw/2, by - bh, bw, bh, 8);
+    ctx.fill();
+    
+    // Хвостик облачка
+    ctx.beginPath();
+    ctx.moveTo(bx - 5, by);
+    ctx.lineTo(bx + 5, by);
+    ctx.lineTo(bx, by + 8);
+    ctx.fill();
+    
+    ctx.fillStyle = '#111';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx, by - bh/2);
+  }
+}
+
+function drawBank(){
+  const loc = LOCATIONS[G.gear.location];
+  ctx.fillStyle='rgba(20,30,50,0.55)';
+  ctx.beginPath(); ctx.moveTo(0,wy);
+  for(let x=0;x<=W;x+=8){
+    const h = 10+Math.sin(x*0.008)*7+Math.sin(x*0.021)*4+Math.sin(x*0.05)*2;
+    ctx.lineTo(x, wy-Math.max(0,h));
+  }
+  ctx.lineTo(W,wy); ctx.closePath(); ctx.fill();
+  if(loc.village) drawVillage();
+  if(loc.cliff) drawCliff();
+  ctx.fillStyle='#0a1220';
+  ctx.beginPath(); ctx.moveTo(0,wy);
+  for(let x=0;x<=W;x+=6){
+    const h = 18+Math.sin(x*0.013)*10+Math.sin(x*0.037)*6+Math.sin(x*0.11)*2.5;
+    ctx.lineTo(x, wy-Math.max(0,h));
+  }
+  ctx.lineTo(W,wy); ctx.closePath(); ctx.fill();
+  const trees = S.bankTrees.filter((_,i)=>i/Math.max(1,S.bankTrees.length)<loc.trees+0.1);
+  trees.forEach(t=>{
+    if(loc.cliff && t.x<0.32) return;
+    const x=t.x*W, y= 
